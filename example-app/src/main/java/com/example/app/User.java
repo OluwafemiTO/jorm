@@ -31,4 +31,9 @@ public class User {
 
     @OneToMany(mappedBy = "author")
     List<Post> posts;
+
+    public enum Role { USER, ADMIN }
+
+    @Default("'USER'")
+    Role role;
 }

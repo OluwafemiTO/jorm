@@ -1,4 +1,5 @@
 package dev.jorm.runtime;
+
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.Instant;
@@ -11,6 +12,7 @@ public final class Jdbc {
     /** Convert a Java value to something the JDBC driver understands. */
     public static Object toJdbc(Object v) {
         if (v instanceof Instant i) return OffsetDateTime.ofInstant(i, ZoneOffset.UTC);
+        if (v instanceof Enum<?> e) return e.name();
         return v;
     }
 
@@ -19,6 +21,12 @@ public final class Jdbc {
         if (type == Instant.class) {
             OffsetDateTime o = rs.getObject(column, OffsetDateTime.class);
             return type.cast(o == null ? null : o.toInstant());
+        }
+        if (type.isEnum()) {
+            String s = rs.getString(column);
+            @SuppressWarnings({"unchecked", "rawtypes"})
+            Object value = s == null ? null : Enum.valueOf((Class) type, s);
+            return type.cast(value);
         }
         return rs.getObject(column, type);
     }

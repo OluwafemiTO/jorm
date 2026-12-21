@@ -150,6 +150,7 @@ final class Generator {
     }
 
     private static String filterClass(ColumnModel c) {
+        if (c.enumeration()) return "Filter";   // equality only
         return switch (c.javaType()) {
             case "java.lang.String" -> "StringFilter";
             case "java.lang.Boolean" -> "Filter";   // ranges on booleans make no sense

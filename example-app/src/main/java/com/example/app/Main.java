@@ -4,6 +4,8 @@ import dev.jorm.runtime.JormException;
 import jorm.generated.JormClient;
 import org.postgresql.ds.PGSimpleDataSource;
 
+import java.util.List;
+
 public class Main {
     public static void main(String[] args) {
         PGSimpleDataSource ds = new PGSimpleDataSource();
@@ -47,6 +49,18 @@ public class Main {
         }
         System.out.println("second exists after failed tx? " + db.user().findByEmail(second).isPresent());
 
+        // enums: stored as text, filtered with equality
+        UserRecord admin = db.user().create(
+            UserCreateInput.builder(tag + "-admin@example.com").role(User.Role.ADMIN).build());
+        UserRecord plain = db.user().create(UserCreateInput.builder(tag + "-plain@example.com").build());
+        System.out.println(admin.role() + " / " + plain.role());                      // ADMIN / USER
+
+        System.out.println("admins: " + db.user().count(w -> w.email().startsWith(tag).role().eq(User.Role.ADMIN)));
+        db.user().update(plain.id(), d -> d.role(User.Role.ADMIN));
+        System.out.println("admins now: " + db.user().count(w -> w.email().startsWith(tag).role().in(List.of(User.Role.ADMIN))));
+
+        // cleanup
         db.user().delete(ada.id());   // cascades to the post
+        db.user().deleteMany(w -> w.email().startsWith(tag));
     }
 }

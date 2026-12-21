@@ -10,4 +10,7 @@ record ColumnModel(String field, String column, String javaType, String sqlType,
 
     /** Required = must be passed to builder(...). */
     boolean requiredOnCreate() { return inCreateInput() && !nullable && defaultExpr == null; }
+
+    /** Only String and enums map to varchar, so any other Java type stored as varchar is an enum. */
+    boolean enumeration() { return sqlType.startsWith("varchar") && !javaType.equals("java.lang.String"); }
 }

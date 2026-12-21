@@ -116,6 +116,14 @@
           "generated": false,
           "unique": false,
           "default": "now()"
+        },
+        {
+          "name": "role",
+          "type": "varchar(255)",
+          "nullable": false,
+          "generated": false,
+          "unique": false,
+          "default": "'USER'"
         }
       ],
       "foreignKeys": []

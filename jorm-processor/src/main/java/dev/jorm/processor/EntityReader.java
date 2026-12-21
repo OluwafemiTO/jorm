@@ -155,6 +155,7 @@ final class EntityReader {
         TypeMirror t = f.asType();
         String javaType = javaTypeOf(t);
         String sqlBase = javaType == null ? null : SQL_TYPES.get(javaType);
+        if (sqlBase == null && isEnum(t)) sqlBase = "varchar({len})";   // enums are stored as their name()
         if (sqlBase == null) {
             error(f, "unsupported field type '" + t + "' (relations need @ManyToOne or @OneToMany; "
                 + "collections and enums arrive in later steps)");
@@ -204,5 +205,10 @@ final class EntityReader {
             return ((TypeElement) d.asElement()).getQualifiedName().toString();
         }
         return null;
+    }
+
+    private boolean isEnum(TypeMirror t) {
+        return t.getKind() == TypeKind.DECLARED
+            && ((DeclaredType) t).asElement().getKind() == ElementKind.ENUM;
     }
 }
