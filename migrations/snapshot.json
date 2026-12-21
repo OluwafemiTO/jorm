@@ -1,0 +1,122 @@
+{
+  "version": 2,
+  "tables": [
+    {
+      "name": "posts",
+      "primaryKey": "id",
+      "columns": [
+        {
+          "name": "id",
+          "type": "integer",
+          "nullable": false,
+          "generated": true,
+          "unique": false,
+          "default": null
+        },
+        {
+          "name": "title",
+          "type": "varchar(255)",
+          "nullable": false,
+          "generated": false,
+          "unique": false,
+          "default": null
+        },
+        {
+          "name": "body",
+          "type": "varchar(255)",
+          "nullable": true,
+          "generated": false,
+          "unique": false,
+          "default": null
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "generated": false,
+          "unique": false,
+          "default": "now()"
+        },
+        {
+          "name": "author_id",
+          "type": "integer",
+          "nullable": false,
+          "generated": false,
+          "unique": false,
+          "default": null
+        }
+      ],
+      "foreignKeys": [
+        {
+          "column": "author_id",
+          "refTable": "users",
+          "refColumn": "id",
+          "onDelete": "CASCADE"
+        }
+      ]
+    },
+    {
+      "name": "users",
+      "primaryKey": "id",
+      "columns": [
+        {
+          "name": "id",
+          "type": "integer",
+          "nullable": false,
+          "generated": true,
+          "unique": false,
+          "default": null
+        },
+        {
+          "name": "email",
+          "type": "varchar(255)",
+          "nullable": false,
+          "generated": false,
+          "unique": true,
+          "default": null
+        },
+        {
+          "name": "name",
+          "type": "varchar(255)",
+          "nullable": true,
+          "generated": false,
+          "unique": false,
+          "default": null
+        },
+        {
+          "name": "bio",
+          "type": "varchar(255)",
+          "nullable": true,
+          "generated": false,
+          "unique": false,
+          "default": null
+        },
+        {
+          "name": "country",
+          "type": "varchar(255)",
+          "nullable": false,
+          "generated": false,
+          "unique": false,
+          "default": "'NG'"
+        },
+        {
+          "name": "age",
+          "type": "integer",
+          "nullable": true,
+          "generated": false,
+          "unique": false,
+          "default": null
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "generated": false,
+          "unique": false,
+          "default": "now()"
+        }
+      ],
+      "foreignKeys": []
+    }
+  ]
+}

@@ -1,0 +1,57 @@
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+  <parent>
+    <groupId>dev.jorm</groupId>
+    <artifactId>jorm-parent</artifactId>
+    <version>0.1.0-SNAPSHOT</version>
+  </parent>
+  <artifactId>example-app</artifactId>
+
+  <dependencies>
+    <dependency>
+      <groupId>dev.jorm</groupId>
+      <artifactId>jorm-annotations</artifactId>
+      <version>${project.version}</version>
+    </dependency>
+    <dependency>
+      <groupId>dev.jorm</groupId>
+      <artifactId>jorm-runtime</artifactId>
+      <version>${project.version}</version>
+    </dependency>
+    <dependency>
+      <groupId>org.postgresql</groupId>
+      <artifactId>postgresql</artifactId>
+      <version>42.7.4</version>
+    </dependency>
+  </dependencies>
+
+  <build>
+    <plugins>
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-compiler-plugin</artifactId>
+        <configuration>
+          <annotationProcessorPaths>
+            <path>
+              <groupId>dev.jorm</groupId>
+              <artifactId>jorm-processor</artifactId>
+              <version>${project.version}</version>
+            </path>
+            <path>
+              <groupId>dev.jorm</groupId>
+              <artifactId>jorm-annotations</artifactId>
+              <version>${project.version}</version>
+            </path>
+            <path>
+              <groupId>dev.jorm</groupId>
+              <artifactId>jorm-schema</artifactId>
+              <version>${project.version}</version>
+            </path>
+          </annotationProcessorPaths>
+        </configuration>
+      </plugin>
+    </plugins>
+  </build>
+</project>

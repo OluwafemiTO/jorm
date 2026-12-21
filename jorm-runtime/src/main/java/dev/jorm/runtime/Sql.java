@@ -1,0 +1,98 @@
+package dev.jorm.runtime;
+
+import java.util.Collection;
+import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
+
+/** Builds Postgres SQL. Values always travel as bind parameters, never inside the SQL text. */
+public final class Sql {
+    private Sql() {}
+
+    public static String quote(String identifier) {
+        return "\"" + identifier.replace("\"", "\"\"") + "\"";
+    }
+
+    public static String insertReturning(String table, List<String> columns) {
+        if (columns.isEmpty()) {
+            return "INSERT INTO " + quote(table) + " DEFAULT VALUES RETURNING *";
+        }
+        String names = columns.stream().map(Sql::quote).collect(Collectors.joining(", "));
+        String marks = columns.stream().map(c -> "?").collect(Collectors.joining(", "));
+        return "INSERT INTO " + quote(table) + " (" + names + ") VALUES (" + marks + ") RETURNING *";
+    }
+
+    public static String select(String table, List<Cond> conds, List<Sort> sorts,
+                                Integer take, Integer skip, List<Object> params) {
+        StringBuilder sb = new StringBuilder("SELECT * FROM ").append(quote(table));
+        sb.append(where(conds, params));
+        if (!sorts.isEmpty()) {
+            sb.append(" ORDER BY ").append(sorts.stream()
+                .map(s -> quote(s.column()) + (s.desc() ? " DESC" : " ASC"))
+                .collect(Collectors.joining(", ")));
+        }
+        if (take != null) { sb.append(" LIMIT ?");  params.add(take); }
+        if (skip != null) { sb.append(" OFFSET ?"); params.add(skip); }
+        return sb.toString();
+    }
+
+    public static String count(String table, List<Cond> conds, List<Object> params) {
+        return "SELECT COUNT(*) FROM " + quote(table) + where(conds, params);
+    }
+
+    /** SET values are added to params first, then the WHERE values, matching the order of the "?" marks. */
+    public static String update(String table, Map<String, Object> changes, List<Cond> conds,
+                                boolean returning, List<Object> params) {
+        StringBuilder sb = new StringBuilder("UPDATE ").append(quote(table)).append(" SET ");
+        int i = 0;
+        for (Map.Entry<String, Object> e : changes.entrySet()) {
+            if (i++ > 0) sb.append(", ");
+            sb.append(quote(e.getKey())).append(" = ?");
+            params.add(e.getValue());
+        }
+        sb.append(where(conds, params));
+        if (returning) sb.append(" RETURNING *");
+        return sb.toString();
+    }
+
+    public static String delete(String table, List<Cond> conds, boolean returning, List<Object> params) {
+        return "DELETE FROM " + quote(table) + where(conds, params) + (returning ? " RETURNING *" : "");
+    }
+
+    private static String where(List<Cond> conds, List<Object> params) {
+        if (conds.isEmpty()) return "";
+        StringBuilder sb = new StringBuilder(" WHERE ");
+        for (int i = 0; i < conds.size(); i++) {
+            if (i > 0) sb.append(" AND ");
+            sb.append(render(conds.get(i), params));
+        }
+        return sb.toString();
+    }
+
+    private static String render(Cond c, List<Object> params) {
+        String col = quote(c.column());
+        return switch (c.cmp()) {
+            case EQ  -> bind(col + " = ?",  c.value(), params);
+            case NE  -> bind(col + " <> ?", c.value(), params);
+            case GT  -> bind(col + " > ?",  c.value(), params);
+            case GTE -> bind(col + " >= ?", c.value(), params);
+            case LT  -> bind(col + " < ?",  c.value(), params);
+            case LTE -> bind(col + " <= ?", c.value(), params);
+            case LIKE -> bind(col + " LIKE ?", c.value(), params);
+            case IS_NULL -> col + " IS NULL";
+            case IS_NOT_NULL -> col + " IS NOT NULL";
+            case IN, NOT_IN -> {
+                Collection<?> values = (Collection<?>) c.value();
+                boolean in = c.cmp() == Cmp.IN;
+                if (values.isEmpty()) yield in ? "FALSE" : "TRUE";   // IN () matches nothing, NOT IN () everything
+                params.addAll(values);
+                yield col + (in ? " IN (" : " NOT IN (") + "?, ".repeat(values.size() - 1) + "?)";
+            }
+        };
+    }
+
+    private static String bind(String sql, Object value, List<Object> params) {
+        params.add(value);
+        return sql;
+    }
+}
