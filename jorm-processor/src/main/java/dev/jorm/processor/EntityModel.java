@@ -3,4 +3,4 @@ package dev.jorm.processor;
 import java.util.List;
 
 record EntityModel(String pkg, String name, String qualified, String table,
-                   List<ColumnModel> columns, List<RelationModel> relations) {}
+                   List<ColumnModel> columns, List<RelationModel> relations, String renamedFrom) {}

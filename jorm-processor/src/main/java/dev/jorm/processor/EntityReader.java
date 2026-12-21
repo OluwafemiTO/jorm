@@ -75,12 +75,22 @@ final class EntityReader {
         long ids = columns.stream().filter(ColumnModel::id).count();
         if (ids != 1) error(type, "an @Entity needs exactly one @Id field (found " + ids + ")");
 
+        RenamedFrom tableRename = type.getAnnotation(RenamedFrom.class);
+        String renamedFrom = tableRename == null ? null : tableRename.value();
+        if (renamedFrom != null && (renamedFrom.isBlank() || renamedFrom.equals(tableName))) {
+            error(type, "@RenamedFrom must name the table's previous name, which differs from the current one");
+        }
+
         return failed ? null : new EntityModel(pkg, type.getSimpleName().toString(),
-            type.getQualifiedName().toString(), tableName, columns, relations);
+            type.getQualifiedName().toString(), tableName, columns, relations, renamedFrom);
     }
 
     private RelationModel readRelation(VariableElement f) {
         String name = f.getSimpleName().toString();
+        if (f.getAnnotation(RenamedFrom.class) != null) {
+            error(f, "@RenamedFrom isn't supported on relation fields; keep the old column with @JoinColumn(name = \"...\")");
+            return null;
+        }
         ManyToOne m2o = f.getAnnotation(ManyToOne.class);
         OneToMany o2m = f.getAnnotation(OneToMany.class);
         if (m2o != null && o2m != null) {
@@ -171,8 +181,16 @@ final class EntityReader {
             return null;
         }
 
+        RenamedFrom rename = f.getAnnotation(RenamedFrom.class);
+        String renamedFrom = rename == null ? null : rename.value();
+        if (renamedFrom != null && (renamedFrom.isBlank() || renamedFrom.equals(column))) {
+            error(f, "@RenamedFrom must name the column's previous name, which differs from the current one ('"
+                + column + "')");
+            return null;
+        }
+
         return new ColumnModel(name, column, javaType, sqlType, nullable, id, generated,
-            f.getAnnotation(Unique.class) != null, def == null ? null : def.value());
+            f.getAnnotation(Unique.class) != null, def == null ? null : def.value(), renamedFrom);
     }
 
     /** Fully qualified, boxed type name, or null for anything with type arguments. */

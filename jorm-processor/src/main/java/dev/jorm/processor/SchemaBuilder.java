@@ -25,13 +25,13 @@ final class SchemaBuilder {
             String primaryKey = null;
             for (ColumnModel c : e.columns()) {
                 cols.add(new ColumnDef(c.column(), c.sqlType(), c.nullable(),
-                    c.id() && c.generated(), c.unique(), c.defaultExpr()));
+                    c.id() && c.generated(), c.unique(), c.defaultExpr(), c.renamedFrom()));
                 if (c.id()) primaryKey = c.column();
             }
 
             List<ForeignKeyDef> fks = new ArrayList<>();
             for (RelationModel r : e.relations()) {
-                if (r.many()) continue;   // the inverse side has no column
+                if (r.many()) continue;
                 EntityModel target = byName.get(r.targetQualified());
                 ColumnModel fkColumn = e.columns().stream()
                     .filter(c -> c.field().equals(r.fkField())).findFirst().orElseThrow();
@@ -39,7 +39,7 @@ final class SchemaBuilder {
                     .filter(ColumnModel::id).findFirst().orElseThrow();
                 fks.add(new ForeignKeyDef(fkColumn.column(), target.table(), targetPk.column(), r.onDelete()));
             }
-            tables.add(new TableDef(e.table(), cols, primaryKey, fks));
+            tables.add(new TableDef(e.table(), cols, primaryKey, fks, e.renamedFrom()));
         }
         return new Schema(tables);
     }

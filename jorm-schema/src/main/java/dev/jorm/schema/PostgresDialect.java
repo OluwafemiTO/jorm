@@ -64,6 +64,31 @@ public final class PostgresDialect {
             return "ALTER TABLE " + q(o.table()) + " DROP CONSTRAINT " + q(fkName(o.table(), o.column())) + ";\n"
                  + "DROP INDEX IF EXISTS " + q(ixName(o.table(), o.column())) + ";";
         }
+        if (op instanceof Op.RenameTable o) {
+            List<String> lines = new ArrayList<>();
+            lines.add("ALTER TABLE " + q(o.from()) + " RENAME TO " + q(o.to()) + ";");
+            lines.add(renameConstraint(o.to(), "pk_" + o.from(), "pk_" + o.to()));
+            for (String c : o.uniqueColumns()) {
+                lines.add(renameConstraint(o.to(), uq(o.from(), c), uq(o.to(), c)));
+            }
+            for (String c : o.fkColumns()) {
+                lines.add(renameConstraint(o.to(), fkName(o.from(), c), fkName(o.to(), c)));
+                lines.add(renameIndex(ixName(o.from(), c), ixName(o.to(), c)));
+            }
+            return String.join("\n", lines);
+        }
+        if (op instanceof Op.RenameColumn o) {
+            List<String> lines = new ArrayList<>();
+            lines.add("ALTER TABLE " + q(o.table()) + " RENAME COLUMN " + q(o.from()) + " TO " + q(o.to()) + ";");
+            if (o.unique()) {
+                lines.add(renameConstraint(o.table(), uq(o.table(), o.from()), uq(o.table(), o.to())));
+            }
+            if (o.foreignKey()) {
+                lines.add(renameConstraint(o.table(), fkName(o.table(), o.from()), fkName(o.table(), o.to())));
+                lines.add(renameIndex(ixName(o.table(), o.from()), ixName(o.table(), o.to())));
+            }
+            return String.join("\n", lines);
+        }
         throw new IllegalStateException("Unhandled operation: " + op);
     }
 
@@ -103,6 +128,14 @@ public final class PostgresDialect {
     }
 
     private static String uq(String table, String column) { return "uq_" + table + "_" + column; }
+
+    private static String renameConstraint(String table, String from, String to) {
+        return "ALTER TABLE " + q(table) + " RENAME CONSTRAINT " + q(from) + " TO " + q(to) + ";";
+    }
+
+    private static String renameIndex(String from, String to) {
+        return "ALTER INDEX " + q(from) + " RENAME TO " + q(to) + ";";
+    }
 
     private static String fkName(String table, String column) { return "fk_" + table + "_" + column; }
 

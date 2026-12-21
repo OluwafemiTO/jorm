@@ -4,15 +4,17 @@ import dev.jorm.annotations.*;
 import java.time.Instant;
 
 @Entity
-@Table(name = "posts")
+@Table(name = "articles") 
+@RenamedFrom("posts")
 public class Post {
     @Id @GeneratedValue
     Integer id;
 
     String title;
 
-    @Nullable
-    String body;
+    @RenamedFrom("body") 
+    @Nullable 
+    String content;
 
     @Default("now()")
     Instant createdAt;

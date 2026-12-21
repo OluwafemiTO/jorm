@@ -1,6 +1,8 @@
 // Op.java  (replace)
 package dev.jorm.schema;
 
+import java.util.List;
+
 /** One schema change. Sealed so the dialect can't forget to handle a new kind. */
 public sealed interface Op {
     record CreateTable(TableDef table) implements Op {}
@@ -14,4 +16,6 @@ public sealed interface Op {
     record DropUnique(String table, String column) implements Op {}
     record AddForeignKey(String table, ForeignKeyDef fk) implements Op {}
     record DropForeignKey(String table, String column) implements Op {}
+    record RenameTable(String from, String to, List<String> uniqueColumns, List<String> fkColumns) implements Op {}
+    record RenameColumn(String table, String from, String to, boolean unique, boolean foreignKey) implements Op {}
 }

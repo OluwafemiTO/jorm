@@ -2,8 +2,9 @@
   "version": 2,
   "tables": [
     {
-      "name": "posts",
+      "name": "articles",
       "primaryKey": "id",
+      "renamedFrom": "posts",
       "columns": [
         {
           "name": "id",
@@ -22,12 +23,13 @@
           "default": null
         },
         {
-          "name": "body",
+          "name": "content",
           "type": "varchar(255)",
           "nullable": true,
           "generated": false,
           "unique": false,
-          "default": null
+          "default": null,
+          "renamedFrom": "body"
         },
         {
           "name": "created_at",

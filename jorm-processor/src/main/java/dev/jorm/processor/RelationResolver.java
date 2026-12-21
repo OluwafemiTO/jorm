@@ -51,11 +51,11 @@ final class RelationResolver {
                         continue;
                     }
                     columns.add(new ColumnModel(fkField, fkColumn, targetPk.javaType(), targetPk.sqlType(),
-                        r.nullable(), false, false, false, null));
+                        r.nullable(), false, false, false, null, null));
                     relations.add(r.resolved(fkField, targetPk.field(), targetPk.javaType()));
                 }
             }
-            out.add(new EntityModel(e.pkg(), e.name(), e.qualified(), e.table(), columns, relations));
+            out.add(new EntityModel(e.pkg(), e.name(), e.qualified(), e.table(), columns, relations, e.renamedFrom()));
         }
         return out;
     }
