@@ -529,15 +529,32 @@ final class Generator {
             package %1$s;
 
             import dev.jorm.runtime.Db;
+            import java.util.function.Consumer;
+            import java.util.function.Function;
             import javax.sql.DataSource;
 
             public final class JormClient {
                 private final Db db;
             %2$s
 
-                public JormClient(DataSource dataSource) {
-                    this.db = new Db(dataSource);
+                public JormClient(DataSource dataSource) { this(new Db(dataSource)); }
+
+                private JormClient(Db db) {
+                    this.db = db;
             %3$s
+                }
+
+                /**
+                 * Runs the work in one database transaction: commits if it returns normally, rolls back if it
+                 * throws. Use the client passed to the lambda, not this one. Nested calls join the same transaction.
+                 */
+                public <T> T transaction(Function<JormClient, T> work) {
+                    return db.transaction(tx -> work.apply(new JormClient(tx)));
+                }
+
+                /** Same as transaction(...) for work that returns nothing. */
+                public void inTransaction(Consumer<JormClient> work) {
+                    transaction(tx -> { work.accept(tx); return null; });
                 }
 
             %4$s

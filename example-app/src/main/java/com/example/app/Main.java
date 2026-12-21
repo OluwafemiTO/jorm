@@ -1,9 +1,8 @@
 package com.example.app;
 
+import dev.jorm.runtime.JormException;
 import jorm.generated.JormClient;
 import org.postgresql.ds.PGSimpleDataSource;
-
-import java.util.List;
 
 public class Main {
     public static void main(String[] args) {
@@ -13,37 +12,41 @@ public class Main {
         ds.setPassword("postgres");
         JormClient db = new JormClient(ds);
 
-        String tag = "rel" + System.currentTimeMillis();
-        UserRecord ada = db.user().create(UserCreateInput.builder(tag + "@example.com").name("Ada").build());
-        db.post().create(PostCreateInput.builder("Hello", ada.id()).build());
-        db.post().create(PostCreateInput.builder("Second post", ada.id()).body("More text").build());
+        String tag = "tx" + System.currentTimeMillis();
 
-        // not included, so the relation is null ("not loaded")
-        System.out.println("no include: " + db.user().findById(ada.id()).orElseThrow().posts());
+        // commit: the user and the post are saved together
+        UserRecord ada = db.transaction(tx -> {
+            UserRecord u = tx.user().create(UserCreateInput.builder(tag + "-a@example.com").name("Ada").build());
+            tx.post().create(PostCreateInput.builder("Written in a transaction", u.id()).build());
+            return u;
+        });
+        System.out.println("committed: user " + ada.id() + " with "
+            + db.post().count(w -> w.authorId().eq(ada.id())) + " post(s)");
 
-        // one-to-many with a filtered, ordered, nested include
-        UserRecord withPosts = db.user().findById(ada.id(), q -> q
-            .include(i -> i.posts(p -> p
-                .orderBy(o -> o.id().desc())
-                .include(x -> x.author()))))
-            .orElseThrow();
-        withPosts.posts().forEach(p ->
-            System.out.println("post: " + p.title() + " by " + p.author().name()));
+        // rollback on any exception
+        String ghost = tag + "-ghost@example.com";
+        try {
+            db.inTransaction(tx -> {
+                tx.user().create(UserCreateInput.builder(ghost).name("Ghost").build());
+                throw new IllegalStateException("something went wrong");
+            });
+        } catch (IllegalStateException e) {
+            System.out.println("caught: " + e.getMessage());
+        }
+        System.out.println("ghost exists after rollback? " + db.user().findByEmail(ghost).isPresent());
 
-        // many-to-one
-        List<PostRecord> posts = db.post().findMany(q -> q
-            .where(w -> w.authorId().eq(ada.id()))
-            .include(i -> i.author()));
-        System.out.println("posts loaded with author: " + posts.size());
+        // a database error rolls back too: the second insert violates the unique email
+        String second = tag + "-b@example.com";
+        try {
+            db.inTransaction(tx -> {
+                tx.user().create(UserCreateInput.builder(second).build());
+                tx.user().create(UserCreateInput.builder(tag + "-a@example.com").build());
+            });
+        } catch (JormException e) {
+            System.out.println("db error, so rolled back");
+        }
+        System.out.println("second exists after failed tx? " + db.user().findByEmail(second).isPresent());
 
-        // loaded but empty is [] , not null
-        UserRecord lonely = db.user().create(UserCreateInput.builder(tag + "-lonely@example.com").build());
-        System.out.println("empty include: "
-            + db.user().findById(lonely.id(), q -> q.include(i -> i.posts())).orElseThrow().posts());
-
-        // cascade: deleting the author removes the posts (onDelete = CASCADE)
-        db.user().delete(ada.id());
-        System.out.println("posts left: " + db.post().count(w -> w.authorId().eq(ada.id())));
-        db.user().delete(lonely.id());
+        db.user().delete(ada.id());   // cascades to the post
     }
 }
