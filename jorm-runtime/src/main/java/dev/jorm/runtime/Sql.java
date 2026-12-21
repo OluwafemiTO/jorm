@@ -1,5 +1,7 @@
+// Sql.java  (replace)
 package dev.jorm.runtime;
 
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
@@ -22,9 +24,13 @@ public final class Sql {
         return "INSERT INTO " + quote(table) + " (" + names + ") VALUES (" + marks + ") RETURNING *";
     }
 
-    public static String select(String table, List<Cond> conds, List<Sort> sorts,
+    /** An empty `columns` list selects every column. */
+    public static String select(String table, List<String> columns, List<Cond> conds, List<Sort> sorts,
                                 Integer take, Integer skip, List<Object> params) {
-        StringBuilder sb = new StringBuilder("SELECT * FROM ").append(quote(table));
+        String cols = columns.isEmpty()
+            ? "*"
+            : columns.stream().map(Sql::quote).collect(Collectors.joining(", "));
+        StringBuilder sb = new StringBuilder("SELECT ").append(cols).append(" FROM ").append(quote(table));
         sb.append(where(conds, params));
         if (!sorts.isEmpty()) {
             sb.append(" ORDER BY ").append(sorts.stream()
@@ -69,8 +75,20 @@ public final class Sql {
         return sb.toString();
     }
 
+    /** Conditions ANDed together in parentheses. An empty group is always true. */
+    private static String group(List<Cond> conds, List<Object> params) {
+        if (conds.isEmpty()) return "TRUE";
+        StringBuilder sb = new StringBuilder("(");
+        for (int i = 0; i < conds.size(); i++) {
+            if (i > 0) sb.append(" AND ");
+            sb.append(render(conds.get(i), params));
+        }
+        return sb.append(")").toString();
+    }
+
+    @SuppressWarnings("unchecked")
     private static String render(Cond c, List<Object> params) {
-        String col = quote(c.column());
+        String col = c.column() == null ? null : quote(c.column());
         return switch (c.cmp()) {
             case EQ  -> bind(col + " = ?",  c.value(), params);
             case NE  -> bind(col + " <> ?", c.value(), params);
@@ -84,10 +102,18 @@ public final class Sql {
             case IN, NOT_IN -> {
                 Collection<?> values = (Collection<?>) c.value();
                 boolean in = c.cmp() == Cmp.IN;
-                if (values.isEmpty()) yield in ? "FALSE" : "TRUE";   // IN () matches nothing, NOT IN () everything
+                if (values.isEmpty()) yield in ? "FALSE" : "TRUE";
                 params.addAll(values);
                 yield col + (in ? " IN (" : " NOT IN (") + "?, ".repeat(values.size() - 1) + "?)";
             }
+            case OR -> {
+                List<List<Cond>> branches = (List<List<Cond>>) c.value();
+                if (branches.isEmpty()) yield "FALSE";      // OR of nothing matches nothing
+                List<String> parts = new ArrayList<>();
+                for (List<Cond> branch : branches) parts.add(group(branch, params));
+                yield "(" + String.join(" OR ", parts) + ")";
+            }
+            case NOT -> "NOT " + group((List<Cond>) c.value(), params);
         };
     }
 

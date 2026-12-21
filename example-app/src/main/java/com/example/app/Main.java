@@ -59,6 +59,14 @@ public class Main {
         db.user().update(plain.id(), d -> d.role(User.Role.ADMIN));
         System.out.println("admins now: " + db.user().count(w -> w.email().startsWith(tag).role().in(List.of(User.Role.ADMIN))));
 
+        System.out.println("admin or unnamed: " + db.user().count(w -> w.email().startsWith(tag)
+            .or(a -> a.role().eq(User.Role.ADMIN), a -> a.name().isNull())));
+        System.out.println("not admin: " + db.user().count(w -> w.email().startsWith(tag)
+            .not(n -> n.role().eq(User.Role.ADMIN))));
+
+        db.user().findMany(q -> q.where(w -> w.email().startsWith(tag)).select(s -> s.id().email()))
+            .forEach(u -> System.out.println(u));   // name=null, role=null, ...
+
         // cleanup
         db.user().delete(ada.id());   // cascades to the post
         db.user().deleteMany(w -> w.email().startsWith(tag));

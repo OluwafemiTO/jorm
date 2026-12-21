@@ -72,6 +72,7 @@ public final class JormProcessor extends AbstractProcessor {
             source(base + "OrderBy", Generator.orderBy(m), origins);
             source(base + "Query", Generator.query(m), origins);
             source(base + "Include", Generator.include(m), origins);
+            source(base + "Select", Generator.select(m), origins);
         }
         String clientPkg = processingEnv.getOptions().getOrDefault("jorm.package", "jorm.generated");
         source(clientPkg + ".JormClient", Generator.client(clientPkg, models), origins);

@@ -144,6 +144,27 @@ final class Generator {
 
                 %2$sWhere(java.util.List<dev.jorm.runtime.Cond> conds) { this.conds = conds; }
 
+                /** Matches rows that satisfy at least one branch. Each branch is its own AND group. */
+                @SafeVarargs
+                public final %2$sWhere or(java.util.function.Consumer<%2$sWhere>... branches) {
+                    java.util.List<java.util.List<dev.jorm.runtime.Cond>> groups = new java.util.ArrayList<>();
+                    for (java.util.function.Consumer<%2$sWhere> branch : branches) {
+                        java.util.List<dev.jorm.runtime.Cond> inner = new java.util.ArrayList<>();
+                        branch.accept(new %2$sWhere(inner));
+                        groups.add(inner);
+                    }
+                    conds.add(dev.jorm.runtime.Cond.or(groups));
+                    return this;
+                }
+
+                /** Matches rows that do NOT satisfy all the conditions in the branch. */
+                public %2$sWhere not(java.util.function.Consumer<%2$sWhere> branch) {
+                    java.util.List<dev.jorm.runtime.Cond> inner = new java.util.ArrayList<>();
+                    branch.accept(new %2$sWhere(inner));
+                    conds.add(dev.jorm.runtime.Cond.not(inner));
+                    return this;
+                }
+
             %3$s
             }
             """.formatted(e.pkg(), e.name(), accessors);
@@ -198,6 +219,7 @@ final class Generator {
                 final List<dev.jorm.runtime.Cond> conds = new ArrayList<>();
                 final List<dev.jorm.runtime.Sort> sorts = new ArrayList<>();
                 final %2$sInclude include = new %2$sInclude();
+                final %2$sSelect select = new %2$sSelect();
                 Integer take;
                 Integer skip;
 
@@ -216,6 +238,12 @@ final class Generator {
                     return this;
                 }
 
+                /** Fetch only these columns. Everything not selected comes back null. */
+                public %2$sQuery select(Consumer<%2$sSelect> spec) {
+                    spec.accept(select);
+                    return this;
+                }
+
                 public %2$sQuery take(int n) {
                     if (n < 0) throw new IllegalArgumentException("take must be >= 0");
                     this.take = n;
@@ -229,8 +257,30 @@ final class Generator {
                 }
 
                 public boolean hasPaging() { return take != null || skip != null; }
+
+                public boolean hasSelect() { return !select.columns.isEmpty(); }
             }
             """.formatted(e.pkg(), e.name());
+    }
+
+    // ---------- UserSelect ----------
+    static String select(EntityModel e) {
+        String methods = e.columns().stream()
+            .map(c -> "    public " + e.name() + "Select " + c.field() + "() { columns.add(\""
+                      + c.column() + "\"); return this; }")
+            .collect(joining("\n"));
+
+        return """
+            package %1$s;
+
+            public final class %2$sSelect {
+                final java.util.LinkedHashSet<String> columns = new java.util.LinkedHashSet<>();
+
+                %2$sSelect() {}
+
+            %3$s
+            }
+            """.formatted(e.pkg(), e.name(), methods);
     }
 
     // ---------- UserInclude ----------
@@ -276,7 +326,8 @@ final class Generator {
 
         List<String> mapParts = new ArrayList<>();
         for (ColumnModel c : e.columns()) {
-            mapParts.add("Jdbc.get(rs, \"" + c.column() + "\", " + c.javaType() + ".class)");
+            mapParts.add("all || selected.contains(\"" + c.column() + "\") ? Jdbc.get(rs, \""
+                + c.column() + "\", " + c.javaType() + ".class) : null");
         }
         for (RelationModel r : e.relations()) mapParts.add("null");   // relations are filled in by include
         String mapArgs = String.join(",\n            ", mapParts);
@@ -297,6 +348,14 @@ final class Generator {
                       + "(rows, inc." + r.field() + ");")
             .collect(joining("\n"));
         String loaders = e.relations().stream().map(r -> loader(e, r)).collect(joining("\n"));
+        String fkSelects = e.relations().stream()
+            .filter(r -> !r.many())
+            .map(r -> {
+                String column = e.columns().stream()
+                    .filter(c -> c.field().equals(r.fkField())).findFirst().orElseThrow().column();
+                return "        if (q.include." + r.field() + " != null) cols.add(\"" + column + "\");";
+            })
+            .collect(joining("\n"));
 
         return """
             package %1$s;
@@ -349,9 +408,10 @@ final class Generator {
                     if (sorts.isEmpty() && (q.take != null || q.skip != null)) {
                         sorts = List.of(new Sort(PK, false));
                     }
+                    List<String> columns = selectedColumns(q);
                     List<Object> params = new ArrayList<>();
-                    String sql = Sql.select(TABLE, q.conds, sorts, q.take, q.skip, params);
-                    return applyIncludes(db.query(sql, params, %2$sDelegate::map), q.include);
+                    String sql = Sql.select(TABLE, columns, q.conds, sorts, q.take, q.skip, params);
+                    return applyIncludes(db.query(sql, params, rs -> mapSelected(rs, columns)), q.include);
                 }
 
                 public Optional<%2$sRecord> findFirst(Consumer<%2$sQuery> spec) {
@@ -456,12 +516,26 @@ final class Generator {
                 }
 
                 private static %2$sRecord map(ResultSet rs) throws SQLException {
+                    return mapSelected(rs, List.of());
+                }
+
+                /** An empty selection means every column. Unselected components stay null. */
+                private static %2$sRecord mapSelected(ResultSet rs, List<String> selected) throws SQLException {
+                    boolean all = selected.isEmpty();
                     return new %2$sRecord(
                         %5$s);
                 }
+
+                private static List<String> selectedColumns(%2$sQuery q) {
+                    if (q.select.columns.isEmpty()) return List.of();
+                    java.util.LinkedHashSet<String> cols = new java.util.LinkedHashSet<>(q.select.columns);
+                    cols.add(PK);   // the key is always needed to stitch includes
+            %12$s
+                    return new ArrayList<>(cols);
+                }
             }
             """.formatted(e.pkg(), e.name(), e.table(), inserts, mapArgs,
-                          id.javaType(), id.column(), finders, id.field(), applies, loaders);
+                          id.javaType(), id.column(), finders, id.field(), applies, loaders, fkSelects);
     }
 
     /** One batched loader per relation: a single extra query, then stitch the results in memory. */
@@ -480,6 +554,7 @@ final class Generator {
                         List<%6$s> children = new %7$s(db).findMany(q -> {
                             q.where(w -> w.%8$s().in(keys));
                             spec.accept(q);
+                            if (q.hasSelect()) q.select(s -> s.%8$s());   // the FK is needed to group children by parent
                             if (q.hasPaging()) throw new JormException("take/skip are not supported inside include(%9$s)");
                         });
                         Map<%4$s, List<%6$s>> grouped = children.stream().collect(Collectors.groupingBy(%6$s::%8$s));
