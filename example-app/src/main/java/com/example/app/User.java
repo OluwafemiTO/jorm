@@ -7,7 +7,8 @@ import java.util.List;
 @Entity
 @Table(name = "users")
 public class User {
-    @Id @GeneratedValue
+    @Id
+    @GeneratedValue
     Integer id;
 
     @Unique
@@ -25,14 +26,15 @@ public class User {
     @Nullable
     Integer age;
 
-
     @Default("now()")
     Instant createdAt;
 
     @OneToMany(mappedBy = "author")
     List<Post> posts;
 
-    public enum Role { USER, ADMIN }
+    public enum Role {
+        USER, ADMIN
+    }
 
     @Default("'USER'")
     Role role;

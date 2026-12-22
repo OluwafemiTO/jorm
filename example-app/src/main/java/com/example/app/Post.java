@@ -5,16 +5,17 @@ import java.time.Instant;
 import java.util.List;
 
 @Entity
-@Table(name = "articles") 
+@Table(name = "articles")
 @RenamedFrom("posts")
 public class Post {
-    @Id @GeneratedValue
+    @Id
+    @GeneratedValue
     Integer id;
 
     String title;
 
-    @RenamedFrom("body") 
-    @Nullable 
+    @RenamedFrom("body")
+    @Nullable
     String content;
 
     @Default("now()")

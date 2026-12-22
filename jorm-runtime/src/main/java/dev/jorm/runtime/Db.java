@@ -8,8 +8,8 @@ import java.util.Objects;
 import java.util.function.Function;
 
 public final class Db {
-    private final DataSource dataSource;   // null inside a transaction
-    private final Connection pinned;       // non-null inside a transaction
+    private final DataSource dataSource; // null inside a transaction
+    private final Connection pinned; // non-null inside a transaction
 
     public Db(DataSource dataSource) {
         this.dataSource = Objects.requireNonNull(dataSource);
@@ -27,7 +27,8 @@ public final class Db {
                 bind(ps, params);
                 try (ResultSet rs = ps.executeQuery()) {
                     List<T> out = new ArrayList<>();
-                    while (rs.next()) out.add(mapper.map(rs));
+                    while (rs.next())
+                        out.add(mapper.map(rs));
                     return out;
                 }
             }
@@ -36,7 +37,8 @@ public final class Db {
 
     public <T> T queryOne(String sql, List<Object> params, RowMapper<T> mapper) {
         List<T> rows = query(sql, params, mapper);
-        if (rows.isEmpty()) throw new JormException("Expected one row but got none: " + sql);
+        if (rows.isEmpty())
+            throw new JormException("Expected one row but got none: " + sql);
         return rows.get(0);
     }
 
@@ -51,11 +53,13 @@ public final class Db {
     }
 
     /**
-     * Runs the work on one connection in one transaction: commits if it returns, rolls back if it throws.
+     * Runs the work on one connection in one transaction: commits if it returns,
+     * rolls back if it throws.
      * Called inside a transaction, it simply joins it.
      */
     public <T> T transaction(Function<Db, T> work) {
-        if (pinned != null) return work.apply(this);
+        if (pinned != null)
+            return work.apply(this);
 
         try (Connection c = dataSource.getConnection()) {
             boolean previousAutoCommit = c.getAutoCommit();
@@ -71,7 +75,10 @@ public final class Db {
                 rollbackQuietly(c, e);
                 throw new JormException("Commit failed", e);
             } finally {
-                try { c.setAutoCommit(previousAutoCommit); } catch (SQLException ignored) { }
+                try {
+                    c.setAutoCommit(previousAutoCommit);
+                } catch (SQLException ignored) {
+                }
             }
         } catch (SQLException e) {
             throw new JormException("Could not start or finish the transaction", e);
@@ -90,7 +97,10 @@ public final class Db {
         } finally {
             // a pinned connection belongs to the transaction, so only close ones we opened
             if (pinned == null && c != null) {
-                try { c.close(); } catch (SQLException ignored) { }
+                try {
+                    c.close();
+                } catch (SQLException ignored) {
+                }
             }
         }
     }
@@ -102,9 +112,15 @@ public final class Db {
     }
 
     private static void rollbackQuietly(Connection c, Throwable cause) {
-        try { c.rollback(); } catch (SQLException e) { cause.addSuppressed(e); }
+        try {
+            c.rollback();
+        } catch (SQLException e) {
+            cause.addSuppressed(e);
+        }
     }
 
     @FunctionalInterface
-    private interface SqlFunction<A, R> { R apply(A a) throws SQLException; }
+    private interface SqlFunction<A, R> {
+        R apply(A a) throws SQLException;
+    }
 }

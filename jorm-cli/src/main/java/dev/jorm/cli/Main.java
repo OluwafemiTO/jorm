@@ -5,7 +5,7 @@ import picocli.CommandLine;
 import picocli.CommandLine.Command;
 
 @Command(name = "jorm", mixinStandardHelpOptions = true, version = "jorm 0.1.0",
-         subcommands = {MigrateCmd.class, ApplyCmd.class})
+         subcommands = {MigrateCmd.class, ApplyCmd.class, DevCmd.class})
 public class Main implements Runnable {
     @Override public void run() { CommandLine.usage(this, System.out); }
 

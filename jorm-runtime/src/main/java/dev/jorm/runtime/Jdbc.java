@@ -7,12 +7,15 @@ import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 
 public final class Jdbc {
-    private Jdbc() {}
+    private Jdbc() {
+    }
 
     /** Convert a Java value to something the JDBC driver understands. */
     public static Object toJdbc(Object v) {
-        if (v instanceof Instant i) return OffsetDateTime.ofInstant(i, ZoneOffset.UTC);
-        if (v instanceof Enum<?> e) return e.name();
+        if (v instanceof Instant i)
+            return OffsetDateTime.ofInstant(i, ZoneOffset.UTC);
+        if (v instanceof Enum<?> e)
+            return e.name();
         return v;
     }
 
@@ -24,7 +27,7 @@ public final class Jdbc {
         }
         if (type.isEnum()) {
             String s = rs.getString(column);
-            @SuppressWarnings({"unchecked", "rawtypes"})
+            @SuppressWarnings({ "unchecked", "rawtypes" })
             Object value = s == null ? null : Enum.valueOf((Class) type, s);
             return type.cast(value);
         }
