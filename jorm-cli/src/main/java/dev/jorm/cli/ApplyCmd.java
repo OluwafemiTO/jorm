@@ -13,7 +13,7 @@ import java.util.concurrent.Callable;
 
 @Command(name = "apply", description = "Apply pending migrations to the database.")
 class ApplyCmd implements Callable<Integer> {
-    @Option(names = "--url", defaultValue = "${env:JORM_URL:-jdbc:postgresql://localhost:5434/jorm}",
+    @Option(names = "--url", defaultValue = "${env:JORM_URL:-jdbc:postgresql://localhost:5432/jorm}",
             description = "JDBC URL (env JORM_URL)")
     String url;
 

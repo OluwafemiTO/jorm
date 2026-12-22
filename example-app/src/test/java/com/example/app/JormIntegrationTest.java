@@ -19,7 +19,7 @@ import static org.junit.jupiter.api.Assertions.*;
 @Testcontainers(disabledWithoutDocker = true)
 class JormIntegrationTest {
     @Container
-    static final PostgreSQLContainer<?> PG = new PostgreSQLContainer<>("postgres:16");
+    static final PostgreSQLContainer<?> PG = new PostgreSQLContainer<>("postgres:17");
 
     static JormClient db;
 
@@ -29,7 +29,7 @@ class JormIntegrationTest {
         ds.setUrl(PG.getJdbcUrl());
         ds.setUser(PG.getUsername());
         ds.setPassword(PG.getPassword());
-        new Migrator(ds).apply(Path.of("../migrations"));   // tests run in example-app/, migrations are one level up
+        new Migrator(ds).apply(Path.of("migrations"));   // tests run in example-app/, migrations are one level up
         db = new JormClient(ds);
     }
 
