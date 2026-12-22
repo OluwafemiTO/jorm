@@ -28,6 +28,16 @@ public final class Snapshot {
                     if (c.renamedFrom() != null) cm.put("renamedFrom", c.renamedFrom());
                     cols.add(cm);
                 }
+                List<Object> indexes = new ArrayList<>();
+                t.indexes().stream()
+                    .sorted(Comparator.comparing(IndexDef::name))
+                    .forEach(ix -> {
+                        Map<String, Object> im = new LinkedHashMap<>();
+                        im.put("name", ix.name());
+                        im.put("columns", new ArrayList<Object>(ix.columns()));
+                        im.put("unique", ix.unique());
+                        indexes.add(im);
+                    });
                 List<Object> fks = new ArrayList<>();
                 t.foreignKeys().stream()
                     .sorted(Comparator.comparing(ForeignKeyDef::column))
@@ -46,6 +56,7 @@ public final class Snapshot {
                 if (t.renamedFrom() != null) tm.put("renamedFrom", t.renamedFrom());
                 tm.put("columns", cols);
                 tm.put("foreignKeys", fks);
+                if (!indexes.isEmpty()) tm.put("indexes", indexes);
                 tables.add(tm);
             });
 
@@ -83,8 +94,18 @@ public final class Snapshot {
                         (String) fm.get("refColumn"), (String) fm.get("onDelete")));
                 }
             }
+            List<IndexDef> indexes = new ArrayList<>();
+            Object rawIndexes = tm.get("indexes");
+            if (rawIndexes != null) {
+                for (Object io : (List<Object>) rawIndexes) {
+                    Map<String, Object> im = (Map<String, Object>) io;
+                    List<String> columns = new ArrayList<>();
+                    for (Object c : (List<Object>) im.get("columns")) columns.add((String) c);
+                    indexes.add(new IndexDef((String) im.get("name"), columns, (Boolean) im.get("unique")));
+                }
+            }
             tables.add(new TableDef((String) tm.get("name"), cols, (String) tm.get("primaryKey"), fks,
-                (String) tm.get("renamedFrom")));
+                (String) tm.get("renamedFrom"), indexes));
         }
         return new Schema(tables);
     }

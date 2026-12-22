@@ -44,6 +44,8 @@ public final class Differ {
         List<Op> addFks = new ArrayList<>();
         List<Op> dropColumns = new ArrayList<>();
         List<Op> dropTables = new ArrayList<>();
+        List<Op> dropIndexes = new ArrayList<>();
+        List<Op> addIndexes = new ArrayList<>();
 
         // 2. renames first, so every later statement can use the new names
         for (Match m : matches) {
@@ -74,6 +76,17 @@ public final class Differ {
             }
         }
 
+        // indexes that changed or vanished, compared through the renames like foreign keys
+        for (TableDef t : before.values()) {
+            Match m = byOld.get(t.name());
+            if (m == null) continue;   // the whole table is going away
+            for (IndexDef ix : t.indexes()) {
+                if (!m.now().indexes().contains(translate(byOld, t.name(), ix))) {
+                    dropIndexes.add(new Op.DropIndex(m.now().name(), ix.name(), ix.unique()));
+                }
+            }
+        }
+
         // 4. tables and columns
         for (Match m : matches) {
             if (m.old() == null) creates.add(new Op.CreateTable(m.now()));
@@ -94,18 +107,34 @@ public final class Differ {
             for (ForeignKeyDef fk : m.now().foreignKeys()) {
                 if (!existing.contains(fk)) addFks.add(new Op.AddForeignKey(m.now().name(), fk));
             }
+
+            Set<IndexDef> existingIndexes = new HashSet<>();
+            if (m.old() != null) {
+                for (IndexDef ix : m.old().indexes()) existingIndexes.add(translate(byOld, m.old().name(), ix));
+            }
+            for (IndexDef ix : m.now().indexes()) {
+                if (!existingIndexes.contains(ix)) addIndexes.add(new Op.AddIndex(m.now().name(), ix));
+            }
         }
 
         List<Op> ops = new ArrayList<>();
         ops.addAll(renameTables);
         ops.addAll(renameColumns);
         ops.addAll(dropFks);
+        ops.addAll(dropIndexes);
         ops.addAll(creates);
         ops.addAll(alters);
         ops.addAll(addFks);
+        ops.addAll(addIndexes);
         ops.addAll(dropColumns);
         ops.addAll(dropTables);
         return ops;
+    }
+
+    private static IndexDef translate(Map<String, Match> byOld, String ownerTable, IndexDef ix) {
+        return new IndexDef(ix.name(),
+            ix.columns().stream().map(c -> renamedColumn(byOld, ownerTable, c)).toList(),
+            ix.unique());
     }
 
     /** Valid column renames of one table: old column name to new column name. */

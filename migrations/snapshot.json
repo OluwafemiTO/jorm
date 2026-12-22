@@ -58,6 +58,83 @@
       ]
     },
     {
+      "name": "post_tags",
+      "primaryKey": "id",
+      "columns": [
+        {
+          "name": "id",
+          "type": "integer",
+          "nullable": false,
+          "generated": true,
+          "unique": false,
+          "default": null
+        },
+        {
+          "name": "post_id",
+          "type": "integer",
+          "nullable": false,
+          "generated": false,
+          "unique": false,
+          "default": null
+        },
+        {
+          "name": "tag_id",
+          "type": "integer",
+          "nullable": false,
+          "generated": false,
+          "unique": false,
+          "default": null
+        }
+      ],
+      "foreignKeys": [
+        {
+          "column": "post_id",
+          "refTable": "articles",
+          "refColumn": "id",
+          "onDelete": "CASCADE"
+        },
+        {
+          "column": "tag_id",
+          "refTable": "tags",
+          "refColumn": "id",
+          "onDelete": "CASCADE"
+        }
+      ],
+      "indexes": [
+        {
+          "name": "uq_post_tags_pair",
+          "columns": [
+            "post_id",
+            "tag_id"
+          ],
+          "unique": true
+        }
+      ]
+    },
+    {
+      "name": "tags",
+      "primaryKey": "id",
+      "columns": [
+        {
+          "name": "id",
+          "type": "integer",
+          "nullable": false,
+          "generated": true,
+          "unique": false,
+          "default": null
+        },
+        {
+          "name": "name",
+          "type": "varchar(255)",
+          "nullable": false,
+          "generated": false,
+          "unique": true,
+          "default": null
+        }
+      ],
+      "foreignKeys": []
+    },
+    {
       "name": "users",
       "primaryKey": "id",
       "columns": [

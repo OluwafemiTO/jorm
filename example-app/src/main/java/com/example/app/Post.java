@@ -2,6 +2,7 @@ package com.example.app;
 
 import dev.jorm.annotations.*;
 import java.time.Instant;
+import java.util.List;
 
 @Entity
 @Table(name = "articles") 
@@ -21,4 +22,7 @@ public class Post {
 
     @ManyToOne(onDelete = OnDelete.CASCADE)
     User author;
+
+    @OneToMany(mappedBy = "post")
+    List<PostTag> postTags;
 }

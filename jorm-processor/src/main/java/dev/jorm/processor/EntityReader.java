@@ -81,8 +81,19 @@ final class EntityReader {
             error(type, "@RenamedFrom must name the table's previous name, which differs from the current one");
         }
 
+        List<IndexModel> indexes = new ArrayList<>();
+        if (table != null) {
+            for (Index ix : table.indexes()) {
+                if (ix.fields().length == 0) {
+                    error(type, "index '" + ix.name() + "' needs at least one field");
+                    continue;
+                }
+                indexes.add(new IndexModel(ix.name(), List.of(ix.fields()), List.of(), ix.unique(), type));
+            }
+        }
+
         return failed ? null : new EntityModel(pkg, type.getSimpleName().toString(),
-            type.getQualifiedName().toString(), tableName, columns, relations, renamedFrom);
+            type.getQualifiedName().toString(), tableName, columns, relations, renamedFrom, indexes);
     }
 
     private RelationModel readRelation(VariableElement f) {

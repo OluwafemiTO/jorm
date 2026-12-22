@@ -67,6 +67,21 @@ public class Main {
         db.user().findMany(q -> q.where(w -> w.email().startsWith(tag)).select(s -> s.id().email()))
             .forEach(u -> System.out.println(u));   // name=null, role=null, ...
 
+        UserRecord author = db.user().create(UserCreateInput.builder(tag + "-tagger@example.com").build());
+        PostRecord post = db.post().create(PostCreateInput.builder("Tagged", author.id()).build());
+        TagRecord java = db.tag().create(TagCreateInput.builder("java-" + tag).build());
+        db.postTag().create(PostTagCreateInput.builder(post.id(), java.id()).build());
+
+        PostRecord loaded = db.post().findById(post.id(), q -> q
+            .include(i -> i.postTags(pt -> pt.include(x -> x.tag())))).orElseThrow();
+        loaded.postTags().forEach(pt -> System.out.println("tag: " + pt.tag().name()));
+
+        try {
+            db.postTag().create(PostTagCreateInput.builder(post.id(), java.id()).build());   // same pair again
+        } catch (JormException e) {
+            System.out.println("duplicate link rejected");
+        }
+
         // cleanup
         db.user().delete(ada.id());   // cascades to the post
         db.user().deleteMany(w -> w.email().startsWith(tag));

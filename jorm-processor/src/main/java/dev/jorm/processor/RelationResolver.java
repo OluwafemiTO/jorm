@@ -8,6 +8,7 @@ final class RelationResolver {
     private RelationResolver() {}
 
     static List<EntityModel> resolve(List<EntityModel> models, EntityReader reader) {
+        Set<String> indexNames = new HashSet<>();
         Map<String, EntityModel> byName = new HashMap<>();
         for (EntityModel m : models) byName.put(m.qualified(), m);
 
@@ -55,13 +56,44 @@ final class RelationResolver {
                     relations.add(r.resolved(fkField, targetPk.field(), targetPk.javaType()));
                 }
             }
-            out.add(new EntityModel(e.pkg(), e.name(), e.qualified(), e.table(), columns, relations, e.renamedFrom()));
+
+            List<IndexModel> indexes = new ArrayList<>();
+            for (IndexModel ix : e.indexes()) {
+                List<String> cols = new ArrayList<>();
+                for (String field : ix.fields()) {
+                    String column = columnOf(columns, relations, field);
+                    if (column == null) {
+                        reader.error(ix.element(), "index '" + ix.name() + "': '" + field
+                            + "' is not a column or @ManyToOne field of " + e.name());
+                    } else {
+                        cols.add(column);
+                    }
+                }
+                if (!indexNames.add(ix.name())) {
+                    reader.error(ix.element(), "index name '" + ix.name() + "' is used more than once; "
+                        + "index names must be unique in the schema");
+                }
+                indexes.add(new IndexModel(ix.name(), ix.fields(), cols, ix.unique(), ix.element()));
+            }
+
+            out.add(new EntityModel(e.pkg(), e.name(), e.qualified(), e.table(), columns, relations, e.renamedFrom(), indexes));
         }
         return out;
     }
 
     private static ColumnModel pk(EntityModel e) {
         return e.columns().stream().filter(ColumnModel::id).findFirst().orElse(null);
+    }
+
+    /** A scalar field's column, or a @ManyToOne field's foreign key column. */
+    private static String columnOf(List<ColumnModel> columns, List<RelationModel> relations, String field) {
+        for (ColumnModel c : columns) if (c.field().equals(field)) return c.column();
+        for (RelationModel r : relations) {
+            if (!r.many() && r.field().equals(field)) {
+                for (ColumnModel c : columns) if (c.field().equals(r.fkField())) return c.column();
+            }
+        }
+        return null;
     }
 
     /** e.g. relation "author" + key field "id" gives "authorId". */

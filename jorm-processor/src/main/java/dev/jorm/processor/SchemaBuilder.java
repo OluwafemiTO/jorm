@@ -5,6 +5,7 @@ import dev.jorm.schema.ColumnDef;
 import dev.jorm.schema.ForeignKeyDef;
 import dev.jorm.schema.Schema;
 import dev.jorm.schema.TableDef;
+import dev.jorm.schema.IndexDef;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -39,7 +40,9 @@ final class SchemaBuilder {
                     .filter(ColumnModel::id).findFirst().orElseThrow();
                 fks.add(new ForeignKeyDef(fkColumn.column(), target.table(), targetPk.column(), r.onDelete()));
             }
-            tables.add(new TableDef(e.table(), cols, primaryKey, fks, e.renamedFrom()));
+            List<IndexDef> indexes = new ArrayList<>();
+            for (IndexModel ix : e.indexes()) indexes.add(new IndexDef(ix.name(), ix.columns(), ix.unique()));
+            tables.add(new TableDef(e.table(), cols, primaryKey, fks, e.renamedFrom(), indexes));
         }
         return new Schema(tables);
     }

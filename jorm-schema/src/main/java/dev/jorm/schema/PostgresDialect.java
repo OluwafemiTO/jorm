@@ -3,6 +3,7 @@ package dev.jorm.schema;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.stream.Collectors;
 
 public final class PostgresDialect {
     /** Lines starting with this are shown as warnings by the CLI. */
@@ -88,6 +89,18 @@ public final class PostgresDialect {
                 lines.add(renameIndex(ixName(o.table(), o.from()), ixName(o.table(), o.to())));
             }
             return String.join("\n", lines);
+        }
+        if (op instanceof Op.AddIndex o) {
+            IndexDef ix = o.index();
+            String cols = ix.columns().stream().map(PostgresDialect::q).collect(Collectors.joining(", "));
+            return ix.unique()
+                ? "ALTER TABLE " + q(o.table()) + " ADD CONSTRAINT " + q(ix.name()) + " UNIQUE (" + cols + ");"
+                : "CREATE INDEX " + q(ix.name()) + " ON " + q(o.table()) + " (" + cols + ");";
+        }
+        if (op instanceof Op.DropIndex o) {
+            return o.unique()
+                ? "ALTER TABLE " + q(o.table()) + " DROP CONSTRAINT " + q(o.name()) + ";"
+                : "DROP INDEX " + q(o.name()) + ";";
         }
         throw new IllegalStateException("Unhandled operation: " + op);
     }

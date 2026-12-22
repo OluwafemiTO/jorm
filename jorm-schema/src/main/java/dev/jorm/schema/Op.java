@@ -18,4 +18,6 @@ public sealed interface Op {
     record DropForeignKey(String table, String column) implements Op {}
     record RenameTable(String from, String to, List<String> uniqueColumns, List<String> fkColumns) implements Op {}
     record RenameColumn(String table, String from, String to, boolean unique, boolean foreignKey) implements Op {}
+    record AddIndex(String table, IndexDef index) implements Op {}
+    record DropIndex(String table, String name, boolean unique) implements Op {}
 }
