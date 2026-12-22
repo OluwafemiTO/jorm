@@ -26,4 +26,7 @@ public class Post {
 
     @OneToMany(mappedBy = "post")
     List<PostTag> postTags;
+
+    @UpdatedAt
+    Instant updatedAt;
 }

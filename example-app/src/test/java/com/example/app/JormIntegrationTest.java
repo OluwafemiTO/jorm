@@ -19,7 +19,7 @@ import static org.junit.jupiter.api.Assertions.*;
 @Testcontainers(disabledWithoutDocker = true)
 class JormIntegrationTest {
     @Container
-    static final PostgreSQLContainer<?> PG = new PostgreSQLContainer<>("postgres:17");
+    static final PostgreSQLContainer<?> PG = new PostgreSQLContainer<>("postgres:16");
 
     static JormClient db;
 
@@ -29,13 +29,11 @@ class JormIntegrationTest {
         ds.setUrl(PG.getJdbcUrl());
         ds.setUser(PG.getUsername());
         ds.setPassword(PG.getPassword());
-        new Migrator(ds).apply(Path.of("../migrations")); // tests run in example-app/, migrations are one level up
+        new Migrator(ds).apply(Path.of("../migrations"));   // tests run in example-app/, migrations are one level up
         db = new JormClient(ds);
     }
 
-    private static String unique(String prefix) {
-        return prefix + "-" + System.nanoTime() + "@example.com";
-    }
+    private static String unique(String prefix) { return prefix + "-" + System.nanoTime() + "@example.com"; }
 
     @Test
     void createAndFindByIdAndByEmail() {
@@ -44,7 +42,7 @@ class JormIntegrationTest {
 
         assertEquals(email, db.user().findById(created.id()).orElseThrow().email());
         assertEquals(created.id(), db.user().findByEmail(email).orElseThrow().id());
-        assertEquals(User.Role.USER, created.role()); // enum default comes from the database
+        assertEquals(User.Role.USER, created.role());   // enum default comes from the database
     }
 
     @Test
@@ -65,9 +63,9 @@ class JormIntegrationTest {
         }
 
         List<UserRecord> page = db.user().findMany(q -> q
-                .where(w -> w.email().startsWith(prefix))
-                .orderBy(o -> o.email().desc())
-                .take(2));
+            .where(w -> w.email().startsWith(prefix))
+            .orderBy(o -> o.email().desc())
+            .take(2));
 
         assertEquals(2, page.size());
         assertTrue(page.get(0).email().startsWith(prefix + "-c"));
@@ -81,11 +79,11 @@ class JormIntegrationTest {
         db.user().create(UserCreateInput.builder(prefix + "-3@example.com").name("Named").build());
 
         long adminOrUnnamed = db.user().count(w -> w.email().startsWith(prefix)
-                .or(a -> a.role().eq(User.Role.ADMIN), a -> a.name().isNull()));
+            .or(a -> a.role().eq(User.Role.ADMIN), a -> a.name().isNull()));
         long notAdmin = db.user().count(w -> w.email().startsWith(prefix)
-                .not(n -> n.role().eq(User.Role.ADMIN)));
+            .not(n -> n.role().eq(User.Role.ADMIN)));
 
-        assertEquals(1, adminOrUnnamed); // only user 1: admin, and unnamed
+        assertEquals(1, adminOrUnnamed);   // only user 1: admin, and unnamed
         assertEquals(2, notAdmin);
     }
 
@@ -95,7 +93,7 @@ class JormIntegrationTest {
         db.post().create(PostCreateInput.builder("one", u.id()).build());
         db.post().create(PostCreateInput.builder("two", u.id()).build());
 
-        assertNull(db.user().findById(u.id()).orElseThrow().posts()); // not loaded
+        assertNull(db.user().findById(u.id()).orElseThrow().posts());   // not loaded
         UserRecord loaded = db.user().findById(u.id(), q -> q.include(i -> i.posts())).orElseThrow();
         assertEquals(2, loaded.posts().size());
     }

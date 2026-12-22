@@ -40,6 +40,14 @@
           "default": "now()"
         },
         {
+          "name": "updated_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "generated": false,
+          "unique": false,
+          "default": "now()"
+        },
+        {
           "name": "author_id",
           "type": "integer",
           "nullable": false,

@@ -121,4 +121,35 @@ public final class Sql {
         params.add(value);
         return sql;
     }
+
+    /**
+     * INSERT ... ON CONFLICT (conflictColumn) DO UPDATE SET ... RETURNING *.
+     * The caller has already added the insert values to params; the update values are added here.
+     */
+    public static String upsert(String table, List<String> insertColumns, String conflictColumn,
+                                Map<String, Object> changes, List<Object> params) {
+        StringBuilder sb = new StringBuilder("INSERT INTO ").append(quote(table));
+        if (insertColumns.isEmpty()) {
+            sb.append(" DEFAULT VALUES");
+        } else {
+            sb.append(" (")
+              .append(insertColumns.stream().map(Sql::quote).collect(Collectors.joining(", ")))
+              .append(") VALUES (")
+              .append(insertColumns.stream().map(c -> "?").collect(Collectors.joining(", ")))
+              .append(")");
+        }
+        sb.append(" ON CONFLICT (").append(quote(conflictColumn)).append(") DO UPDATE SET ");
+        if (changes.isEmpty()) {
+            // a no-op update, so RETURNING still gives back the existing row
+            sb.append(quote(conflictColumn)).append(" = EXCLUDED.").append(quote(conflictColumn));
+        } else {
+            int i = 0;
+            for (Map.Entry<String, Object> e : changes.entrySet()) {
+                if (i++ > 0) sb.append(", ");
+                sb.append(quote(e.getKey())).append(" = ?");
+                params.add(e.getValue());
+            }
+        }
+        return sb.append(" RETURNING *").toString();
+    }
 }

@@ -56,8 +56,16 @@
       <scope>test</scope>
     </dependency>
   </dependencies>
-  <build>
+    <build>
     <plugins>
+      <plugin>
+        <groupId>dev.jorm</groupId>
+        <artifactId>jorm-maven-plugin</artifactId>
+        <version>${project.version}</version>
+        <configuration>
+          <url>jdbc:postgresql://localhost:5434/jorm</url>
+        </configuration>
+      </plugin>
       <plugin>
         <groupId>org.apache.maven.plugins</groupId>
         <artifactId>maven-compiler-plugin</artifactId>
@@ -83,5 +91,4 @@
       </plugin>
     </plugins>
   </build>
-  
 </project>

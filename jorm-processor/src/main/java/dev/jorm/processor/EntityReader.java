@@ -201,8 +201,20 @@ final class EntityReader {
             return null;
         }
 
+        UpdatedAt stamp = f.getAnnotation(UpdatedAt.class);
+        boolean updatedAt = stamp != null;
+        if (updatedAt && !(javaType.equals("java.time.Instant") || javaType.equals("java.time.LocalDateTime"))) {
+            error(f, "@UpdatedAt needs an Instant or LocalDateTime field");
+            return null;
+        }
+        if (updatedAt && nullable) {
+            error(f, "@UpdatedAt fields cannot be @Nullable");
+            return null;
+        }
+        String defaultExpr = def != null ? def.value() : (updatedAt ? "now()" : null);
+
         return new ColumnModel(name, column, javaType, sqlType, nullable, id, generated,
-            f.getAnnotation(Unique.class) != null, def == null ? null : def.value(), renamedFrom);
+            f.getAnnotation(Unique.class) != null, defaultExpr, renamedFrom, updatedAt);
     }
 
     /** Fully qualified, boxed type name, or null for anything with type arguments. */

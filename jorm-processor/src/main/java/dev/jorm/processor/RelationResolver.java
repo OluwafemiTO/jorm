@@ -52,7 +52,7 @@ final class RelationResolver {
                         continue;
                     }
                     columns.add(new ColumnModel(fkField, fkColumn, targetPk.javaType(), targetPk.sqlType(),
-                        r.nullable(), false, false, false, null, null));
+                        r.nullable(), false, false, false, null, null, false));
                     relations.add(r.resolved(fkField, targetPk.field(), targetPk.javaType()));
                 }
             }

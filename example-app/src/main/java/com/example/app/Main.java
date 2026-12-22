@@ -82,6 +82,21 @@ public class Main {
             System.out.println("duplicate link rejected");
         }
 
+        List<UserRecord> many = db.user().createMany(List.of(
+            UserCreateInput.builder(tag + "-m1@example.com").build(),
+            UserCreateInput.builder(tag + "-m2@example.com").build()));
+        System.out.println("createMany: " + many.size());
+
+        UserRecord existing = db.user().upsertByEmail(
+            UserCreateInput.builder(tag + "-m1@example.com").name("First").build(),
+            c -> c.name("Updated on conflict"));
+        System.out.println("conflict branch: " + existing.name());          // Updated on conflict
+
+        UserRecord fresh = db.user().upsertByEmail(
+            UserCreateInput.builder(tag + "-fresh@example.com").name("Fresh").build(),
+            c -> c.name("not used"));
+        System.out.println("insert branch: " + fresh.name());               // Fresh
+
         // cleanup
         db.user().delete(ada.id());   // cascades to the post
         db.user().deleteMany(w -> w.email().startsWith(tag));

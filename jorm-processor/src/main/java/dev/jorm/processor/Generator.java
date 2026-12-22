@@ -107,7 +107,7 @@ final class Generator {
     /** Records only the setters that were called. A nullable column may be set to null; others may not. */
     static String updateInput(EntityModel e) {
         String setters = e.columns().stream()
-            .filter(c -> !c.id())   // primary keys are never updated
+            .filter(c -> !c.id() && !c.updatedAt())   // primary keys are never updated
             .map(c -> {
                 String value = c.nullable()
                     ? "v"
@@ -348,6 +348,30 @@ final class Generator {
                       + "(rows, inc." + r.field() + ");")
             .collect(joining("\n"));
         String loaders = e.relations().stream().map(r -> loader(e, r)).collect(joining("\n"));
+        String touch = e.columns().stream()
+            .filter(ColumnModel::updatedAt)
+            .map(c -> "        in.changes.put(\"" + c.column() + "\", "
+                      + (c.javaType().equals("java.time.Instant") ? "java.time.Instant.now()" : "java.time.LocalDateTime.now()")
+                      + ");")
+            .collect(joining("\n"));
+
+        String upserts = e.columns().stream()
+            .filter(c -> c.inCreateInput() && (c.unique() || c.id()))
+            .map(c -> """
+
+                    /** Inserts the row; if one with the same %s already exists, applies onConflict to it instead. */
+                    public %sRecord upsertBy%s(%sCreateInput in, Consumer<%sUpdateInput> onConflict) {
+                        List<String> cols = new ArrayList<>();
+                        List<Object> params = new ArrayList<>();
+                %s
+                        %sUpdateInput change = new %sUpdateInput();
+                        onConflict.accept(change);
+                        if (!change.changes.isEmpty()) touch(change);
+                        return db.queryOne(Sql.upsert(TABLE, cols, "%s", change.changes, params), params, %sDelegate::map);
+                    }
+                """.formatted(c.field(), e.name(), cap(c.field()), e.name(), e.name(),
+                              inserts, e.name(), e.name(), c.column(), e.name()))
+            .collect(joining("\n"));
         String fkSelects = e.relations().stream()
             .filter(r -> !r.many())
             .map(r -> {
@@ -441,6 +465,7 @@ final class Generator {
                     %2$sUpdateInput in = new %2$sUpdateInput();
                     data.accept(in);
                     if (in.changes.isEmpty()) return findById(id).orElseThrow(() -> notFound(id));
+                    touch(in);
 
                     List<Object> params = new ArrayList<>();
                     String sql = Sql.update(TABLE, in.changes, List.of(new Cond(PK, Cmp.EQ, id)), true, params);
@@ -464,6 +489,7 @@ final class Generator {
                     %2$sUpdateInput in = new %2$sUpdateInput();
                     data.accept(in);
                     if (in.changes.isEmpty()) return 0;
+                    touch(in);
                     List<Object> params = new ArrayList<>();
                     return db.execute(Sql.update(TABLE, in.changes, conds, false, params), params);
                 }
@@ -493,6 +519,26 @@ final class Generator {
                 private int runDelete(List<Cond> conds) {
                     List<Object> params = new ArrayList<>();
                     return db.execute(Sql.delete(TABLE, conds, false, params), params);
+                }
+                
+                // ---------- batch, upsert, raw SQL ----------
+
+                /** Inserts every row in one transaction and returns them in order. */
+                public List<%2$sRecord> createMany(List<%2$sCreateInput> inputs) {
+                    return db.transaction(tx -> {
+                        %2$sDelegate d = new %2$sDelegate(tx);
+                        List<%2$sRecord> out = new ArrayList<>(inputs.size());
+                        for (%2$sCreateInput item : inputs) out.add(d.create(item));
+                        return out;
+                    });
+                }
+            %14$s
+
+                /** Maps a row of "SELECT * FROM table" to a record, for raw queries via db().query(...). */
+                public static %2$sRecord fromRow(ResultSet rs) throws SQLException { return map(rs); }
+
+                private static void touch(%2$sUpdateInput in) {
+            %13$s
                 }
 
                 // ---------- relations ----------
@@ -535,7 +581,7 @@ final class Generator {
                 }
             }
             """.formatted(e.pkg(), e.name(), e.table(), inserts, mapArgs,
-                          id.javaType(), id.column(), finders, id.field(), applies, loaders, fkSelects);
+                          id.javaType(), id.column(), finders, id.field(), applies, loaders, fkSelects, touch, upserts);
     }
 
     /** One batched loader per relation: a single extra query, then stitch the results in memory. */
