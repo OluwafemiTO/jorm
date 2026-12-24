@@ -123,6 +123,9 @@ The final order is: renames, drop foreign keys, drop indexes, create tables, alt
 ### 5.9 `MigrateService`
 The "migrate" use case, shared by the CLI and the plugin. It validates that a snapshot exists, diffs, refuses suspicious drop-and-add pairs (`renameHints`) unless told otherwise, writes the SQL file, then updates the saved snapshot. The snapshot is written **after** the SQL file, so a failure in between never loses a migration.
 
+### 5.10 `MigrationStatus`
+MigrationStatus reads the migrations folder and the _jorm_migrations table and reports each migration as applied, pending, edited or missing. It never changes anything.
+
 ## 6. `jorm-runtime`
 
 ### 6.1 `Db`
@@ -138,7 +141,7 @@ Conversions between Java and JDBC: `Instant` is written as `OffsetDateTime` in U
 `Cond(column, cmp, value)` is one condition. `OR` and `NOT` conditions have no column and hold nested conditions in `value`. `Sort(column, desc)` is one ordering term.
 
 ### 6.4 `Sql`
-Builds Postgres text. `select`, `count`, `update`, `delete`, `upsert` and `insertReturning` assemble statements. `where` joins conditions with `AND`. `render` turns one condition into SQL and adds its value to the parameter list, in order. `IN` becomes `IN (?, ?, ...)`, and empty lists become `FALSE` or `TRUE`. `OR` and `NOT` recurse through `group`. Nothing a user supplies is ever put into the SQL text, only into parameters. Identifiers come from the generated code and go through `quote`.
+Builds Postgres text. `select`, `count`, `update`, `delete`, `upsert` and `insertReturning` assemble statements. `where` joins conditions with `AND`. `render` turns one condition into SQL and adds its value to the parameter list, in order. `IN` becomes `IN (?, ?, ...)`, and empty lists become `FALSE` or `TRUE`. `OR` and `NOT` recurse through `group`. Nothing a user supplies is ever put into the SQL text, only into parameters. Identifiers come from the generated code and go through `quote`. An update value can be an Increment, which renders as col = col + ?. In an upsert the column is qualified with the table name, because inside ON CONFLICT an unqualified name clashes with excluded.
 
 ### 6.5 Filters and sort keys
 `Filter<T, P>` records a `Cond` and returns the parent (`P`), which is what makes `w.email().endsWith("x").name().isNull()` chainable. `ComparableFilter` adds ranges, `StringFilter` adds `LIKE` helpers and escapes `\`, `%` and `_` in your input. `SortKey<P>` does the same for `asc()` and `desc()`.

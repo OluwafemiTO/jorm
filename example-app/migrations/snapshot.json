@@ -23,13 +23,20 @@
           "default": null
         },
         {
-          "name": "content",
-          "type": "varchar(255)",
+          "name": "body",
+          "type": "text",
           "nullable": true,
           "generated": false,
           "unique": false,
-          "default": null,
-          "renamedFrom": "body"
+          "default": null
+        },
+        {
+          "name": "views",
+          "type": "integer",
+          "nullable": false,
+          "generated": false,
+          "unique": false,
+          "default": "0"
         },
         {
           "name": "created_at",

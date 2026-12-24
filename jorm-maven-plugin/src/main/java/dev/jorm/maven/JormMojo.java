@@ -6,6 +6,7 @@ import org.apache.maven.plugin.AbstractMojo;
 import org.apache.maven.plugin.MojoExecutionException;
 import org.apache.maven.plugin.MojoFailureException;
 import org.apache.maven.plugins.annotations.Parameter;
+import dev.jorm.schema.MigrationStatus;
 import org.postgresql.ds.PGSimpleDataSource;
 
 import java.io.File;
@@ -61,6 +62,45 @@ public abstract class JormMojo extends AbstractMojo {
             throw new MojoFailureException(e.getMessage());
         } catch (IOException | SQLException e) {
             throw new MojoExecutionException("Could not apply migrations: " + e.getMessage(), e);
+        }
+    }
+
+    protected PGSimpleDataSource dataSource() {
+        PGSimpleDataSource ds = new PGSimpleDataSource();
+        ds.setUrl(url);
+        ds.setUser(user);
+        ds.setPassword(password);
+        return ds;
+    }
+
+    protected void runStatus() throws MojoFailureException, MojoExecutionException {
+        try {
+            List<MigrationStatus.Entry> entries =
+                MigrationStatus.check(dataSource(), migrationsDirectory.toPath());
+            if (entries.isEmpty()) {
+                getLog().info("No migrations found in " + migrationsDirectory);
+                return;
+            }
+            boolean problem = false;
+            for (MigrationStatus.Entry e : entries) {
+                switch (e.state()) {
+                    case APPLIED -> getLog().info("  applied  " + e.name());
+                    case PENDING -> getLog().warn("  PENDING  " + e.name());
+                    case EDITED -> {
+                        getLog().error("  EDITED   " + e.name() + "  (changed after it was applied)");
+                        problem = true;
+                    }
+                    case MISSING -> {
+                        getLog().error("  MISSING  " + e.name() + "  (applied, but the file is gone)");
+                        problem = true;
+                    }
+                }
+            }
+            if (problem) {
+                throw new MojoFailureException("Some migrations were edited or are missing. Restore them from git.");
+            }
+        } catch (IOException | SQLException ex) {
+            throw new MojoExecutionException("Could not read migration status: " + ex.getMessage(), ex);
         }
     }
 }

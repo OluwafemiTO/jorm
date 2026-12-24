@@ -117,6 +117,22 @@ final class Generator {
             })
             .collect(joining("\n"));
 
+        String counters = e.columns().stream()
+            .filter(c -> !c.id() && !c.updatedAt() && !c.nullable() && isNumeric(c.javaType()))
+            .map(c -> {
+                String n = cap(c.field());
+                return "    public " + e.name() + "UpdateInput increment" + n + "(" + c.javaType() + " by) {\n"
+                     + "        changes.put(\"" + c.column() + "\", new dev.jorm.runtime.Increment("
+                     + "java.util.Objects.requireNonNull(by)));\n"
+                     + "        return this;\n"
+                     + "    }\n"
+                     + "    public " + e.name() + "UpdateInput decrement" + n + "(" + c.javaType() + " by) {\n"
+                     + "        changes.put(\"" + c.column() + "\", new dev.jorm.runtime.Increment(" + negate(c.javaType()) + "));\n"
+                     + "        return this;\n"
+                     + "    }";
+            })
+            .collect(joining("\n"));
+
         return """
             package %1$s;
 
@@ -124,8 +140,10 @@ final class Generator {
                 final java.util.Map<String, Object> changes = new java.util.LinkedHashMap<>();
 
             %3$s
+            
+            %4$s
             }
-            """.formatted(e.pkg(), e.name(), setters);
+            """.formatted(e.pkg(), e.name(), setters, counters);
     }
 
     // ---------- UserWhere ----------
@@ -684,6 +702,21 @@ final class Generator {
                 public Db db() { return db; }
             }
             """.formatted(pkg, fields, assigns, accessors);
+    }
+
+        private static boolean isNumeric(String javaType) {
+        return switch (javaType) {
+            case "java.lang.Integer", "java.lang.Long", "java.lang.Short",
+                 "java.lang.Double", "java.lang.Float", "java.math.BigDecimal" -> true;
+            default -> false;
+        };
+    }
+
+    /** The expression that negates a number held in a variable called `by`. */
+    private static String negate(String javaType) {
+        return javaType.equals("java.math.BigDecimal")
+            ? "java.util.Objects.requireNonNull(by).negate()"
+            : "-java.util.Objects.requireNonNull(by)";
     }
 
     private static String fq(EntityModel m) { return m.pkg() + "." + m.name() + "Delegate"; }

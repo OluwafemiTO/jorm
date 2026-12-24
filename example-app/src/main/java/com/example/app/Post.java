@@ -14,9 +14,11 @@ public class Post {
 
     String title;
 
-    @RenamedFrom("body")
-    @Nullable
-    String content;
+    @Nullable @Text
+    String body;
+
+    @Default("0")
+    Integer views;
 
     @Default("now()")
     Instant createdAt;

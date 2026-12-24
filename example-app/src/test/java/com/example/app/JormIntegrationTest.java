@@ -2,6 +2,7 @@
 package com.example.app;
 
 import dev.jorm.runtime.NotFoundException;
+import dev.jorm.schema.MigrationStatus;
 import dev.jorm.schema.Migrator;
 import jorm.generated.JormClient;
 import org.junit.jupiter.api.BeforeAll;
@@ -22,10 +23,11 @@ class JormIntegrationTest {
     static final PostgreSQLContainer<?> PG = new PostgreSQLContainer<>("postgres:17");
 
     static JormClient db;
+    static PGSimpleDataSource ds;
 
     @BeforeAll
     static void migrateAndConnect() throws Exception {
-        PGSimpleDataSource ds = new PGSimpleDataSource();
+        ds = new PGSimpleDataSource();
         ds.setUrl(PG.getJdbcUrl());
         ds.setUser(PG.getUsername());
         ds.setPassword(PG.getPassword());
@@ -113,5 +115,45 @@ class JormIntegrationTest {
     @Test
     void deletingAMissingRowThrowsNotFound() {
         assertThrows(NotFoundException.class, () -> db.user().delete(-1));
+    }
+
+    @Test
+    void atomicIncrement() {
+        UserRecord u = db.user().create(UserCreateInput.builder(unique("counter")).build());
+        PostRecord p = db.post().create(PostCreateInput.builder("counter", u.id()).build());
+
+        db.post().update(p.id(), d -> d.incrementViews(1));
+        db.post().update(p.id(), d -> d.incrementViews(5).title("renamed"));
+        PostRecord after = db.post().update(p.id(), d -> d.decrementViews(2));
+
+        assertEquals(4, after.views());
+        assertEquals("renamed", after.title());
+    }
+
+    @Test
+    void caseInsensitiveSearch() {
+        String tag = "Ci" + System.nanoTime();
+        db.user().create(UserCreateInput.builder(tag + "@Example.com").build());
+
+        assertEquals(1, db.user().count(w -> w.email().iContains(tag.toUpperCase())));
+        assertEquals(0, db.user().count(w -> w.email().contains(tag.toUpperCase())));   // case-sensitive: no match
+        assertEquals(1, db.user().count(w -> w.email().iEq(tag + "@EXAMPLE.COM")));
+    }
+
+    @Test
+    void textColumnHoldsLongContent() {
+        UserRecord u = db.user().create(UserCreateInput.builder(unique("long")).build());
+        String big = "x".repeat(100_000);
+
+        PostRecord p = db.post().create(PostCreateInput.builder("long", u.id()).body(big).build());
+
+        assertEquals(100_000, db.post().findById(p.id()).orElseThrow().body().length());
+    }
+
+    @Test
+    void statusShowsEverythingApplied() throws Exception {
+        List<MigrationStatus.Entry> entries = MigrationStatus.check(ds, Path.of("migrations"));
+        assertFalse(entries.isEmpty());
+        assertTrue(entries.stream().allMatch(e -> e.state() == MigrationStatus.State.APPLIED));
     }
 }

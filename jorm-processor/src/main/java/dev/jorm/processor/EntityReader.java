@@ -178,6 +178,14 @@ final class EntityReader {
         String column = (col != null && !col.name().isEmpty()) ? col.name() : Names.snake(name);
         String sqlType = sqlBase.replace("{len}", String.valueOf(col != null ? col.length() : 255));
 
+        if (f.getAnnotation(Text.class) != null) {
+            if (!javaType.equals("java.lang.String")) {
+                error(f, "@Text can only be used on a String field");
+                return null;
+            }
+            sqlType = "text";
+        }
+
         boolean primitive = t.getKind().isPrimitive();
         boolean id = f.getAnnotation(Id.class) != null;
         boolean generated = f.getAnnotation(GeneratedValue.class) != null;

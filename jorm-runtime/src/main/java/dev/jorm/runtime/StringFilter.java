@@ -10,6 +10,13 @@ public class StringFilter<P> extends ComparableFilter<String, P> {
     public P contains(String s)   { return add(Cmp.LIKE, "%" + escape(s) + "%"); }
     public P startsWith(String s) { return add(Cmp.LIKE, escape(s) + "%"); }
     public P endsWith(String s)   { return add(Cmp.LIKE, "%" + escape(s)); }
+    
+    /** Case-insensitive equality. */
+    public P iEq(String s)         { return add(Cmp.ILIKE, escape(s)); }
+
+    public P iContains(String s)   { return add(Cmp.ILIKE, "%" + escape(s) + "%"); }
+    public P iStartsWith(String s) { return add(Cmp.ILIKE, escape(s) + "%"); }
+    public P iEndsWith(String s)   { return add(Cmp.ILIKE, "%" + escape(s)); }
 
     private static String escape(String s) {
         return s.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_");

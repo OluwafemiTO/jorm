@@ -739,6 +739,15 @@ db.user().findMany(q -> q.where(w -> w.name().not("Ada")));                // se
 ```
 Text matching is case-sensitive, and characters like `%` and `_` in your input are treated as plain characters.
 
+#### Case-insensitive text
+```java
+db.user().findMany(q -> q.where(w -> w.email().iContains("ADA")));      // matches ada, Ada, ADA
+db.user().findMany(q -> q.where(w -> w.email().iStartsWith("ada")));
+db.user().findMany(q -> q.where(w -> w.email().iEndsWith("@EXAMPLE.COM")));
+db.user().findMany(q -> q.where(w -> w.email().iEq("Ada@Example.com")));   // whole value, ignoring case
+```
+These use PostgreSQL's `ILIKE`, which can't use an ordinary index. On large tables, add a trigram index by hand in a migration: `CREATE EXTENSION IF NOT EXISTS pg_trgm;` and `CREATE INDEX ... ON users USING gin (email gin_trgm_ops);`.
+
 #### Missing values
 ```java
 db.user().findMany(q -> q.where(w -> w.bio().isNull()));
@@ -910,6 +919,17 @@ int n = db.user().updateMany(
 db.user().updateAll(d -> d.role(Role.USER));
 ```
 `updateMany` refuses to run without a condition. To change everything you must say `updateAll`.
+
+#### Counters
+Adding to a number in the database, rather than reading and writing it back, is safe even when many requests hit at the same time:
+
+```java
+db.post().update(id, d -> d.incrementViews(1));     // views = views + 1
+db.post().update(id, d -> d.decrementViews(3));
+db.post().updateMany(w -> w.authorId().eq(1), d -> d.incrementViews(10));
+db.account().update(id, d -> d.incrementBalance(new BigDecimal("12.50")));
+```
+`increment<Field>` and `decrement<Field>` exist for every **non-nullable** numeric field (`Integer`, `Long`, `Short`, `Double`, `Float`, `BigDecimal`). If you also set the same field normally in the same call, the last call wins.
 
 ### 18. Deleting rows
 
@@ -1320,7 +1340,8 @@ The loop, every time:
 1. Edit an entity.
 2. `mvn compile jorm:migrate -Djorm.name=what_changed` and **read the generated SQL** in `migrations/`. Lines starting with `-- WARNING` need attention.
 3. `mvn jorm:apply` to run it. (`mvn compile jorm:dev -Djorm.name=...` does steps 2 and 3 together. Use the two-step form for anything risky.)
-4. Commit the entity change **and** the `migrations/` folder (including `snapshot.json`) together.
+4. Check the state any time with mvn jorm:status: it lists each migration as applied, PENDING, EDITED or MISSING, and fails if any are edited or missing.
+5. Commit the entity change **and** the `migrations/` folder (including `snapshot.json`) together.
 
 #### Recipes
 
@@ -1339,6 +1360,7 @@ The loop, every time:
 | Remove a column | delete the field | A `-- WARNING`, then `DROP COLUMN`. **The data is gone.** |
 | Remove a table | delete the entity | A `-- WARNING`, then `DROP TABLE`. **The data is gone.** |
 | Rename something | [section 28](#28-renaming-tables-and-columns) | |
+| Allow very long text | `@Text String body;` | A `-- WARNING`, then `ALTER ... TYPE text USING ...` |
 
 #### Rules
 - **Never edit a migration that has been applied.** jorm remembers a checksum and refuses to continue. To fix a mistake, make a new migration.
@@ -1620,6 +1642,9 @@ Run with `mvn test`. Make each test use unique data (as above) so tests don't af
 | New migration and apply | `mvn compile jorm:dev -Djorm.name=...` |
 | Only write the SQL | `mvn compile jorm:migrate -Djorm.name=...` |
 | Only apply | `mvn jorm:apply` |
+| Case-insensitive match | `w.email().iContains("x")` / `iStartsWith` / `iEndsWith` / `iEq` |
+| Counter | `db.post().update(id, d -> d.incrementViews(1))` / `decrementViews` |
+| Migration state | `mvn jorm:status` |
 
 ### 34. Limits
 

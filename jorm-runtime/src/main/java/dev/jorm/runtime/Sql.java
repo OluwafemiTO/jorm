@@ -53,8 +53,14 @@ public final class Sql {
         int i = 0;
         for (Map.Entry<String, Object> e : changes.entrySet()) {
             if (i++ > 0) sb.append(", ");
-            sb.append(quote(e.getKey())).append(" = ?");
-            params.add(e.getValue());
+            String col = quote(e.getKey());
+            if (e.getValue() instanceof Increment inc) {
+                sb.append(col).append(" = ").append(col).append(" + ?");
+                params.add(inc.by());
+            } else {
+                sb.append(col).append(" = ?");
+                params.add(e.getValue());
+            }
         }
         sb.append(where(conds, params));
         if (returning) sb.append(" RETURNING *");
@@ -97,6 +103,7 @@ public final class Sql {
             case LT  -> bind(col + " < ?",  c.value(), params);
             case LTE -> bind(col + " <= ?", c.value(), params);
             case LIKE -> bind(col + " LIKE ?", c.value(), params);
+            case ILIKE -> bind(col + " ILIKE ?", c.value(), params);
             case IS_NULL -> col + " IS NULL";
             case IS_NOT_NULL -> col + " IS NOT NULL";
             case IN, NOT_IN -> {
